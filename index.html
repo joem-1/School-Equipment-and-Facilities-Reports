@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>School Equipment and Facilities Reports</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Login -->
+<main id="login" class="login hidden">
+  <form class="login-card" id="loginForm" novalidate>
+    <h1>School Equipment and Facilities Reports</h1>
+    <p class="sub">Sign in to report a problem or check on one.</p>
+    <label for="user">SPCC email</label>
+    <input id="user" type="email" autocomplete="email" placeholder="yourname@spcc.edu.ph">
+    <label for="pass">Password</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="btn block" type="submit">Sign in</button>
+    <div class="row">
+      <button type="button" class="link" id="forgot">Forgot password?</button>
+      <button type="button" class="link" id="toSignup">Create an account</button>
+    </div>
+  </form>
+  <form class="login-card hidden" id="signupForm" novalidate>
+    <h1>Create an account</h1>
+    <p class="sub">Register to report school equipment and facility problems.</p>
+    <label for="ssur">Surname</label>
+    <input id="ssur" autocomplete="family-name">
+    <label for="sfirst">First name</label>
+    <input id="sfirst" autocomplete="given-name">
+    <label for="smid">Middle name (optional)</label>
+    <input id="smid" autocomplete="additional-name">
+    <label for="srole">What are you in the school?</label>
+    <select id="srole"><option value="">Choose one</option><option>Student</option><option>Teacher</option><option>Principal</option><option>Vice principal</option><option>Guidance counselor</option><option>Librarian</option><option>School nurse</option><option>Registrar or administrative staff</option><option>Repair and maintenance staff</option><option>Janitor or utility staff</option><option>Security guard</option><option>Canteen staff</option></select>
+    <label for="smail">SPCC email</label>
+    <input id="smail" type="email" autocomplete="email" placeholder="yourname@spcc.edu.ph">
+    <label for="spass">Password (at least 6 characters)</label>
+    <input id="spass" type="password" autocomplete="new-password">
+    <p class="err" id="signupErr" role="alert"></p>
+    <button class="btn block" type="submit">Create account</button>
+    <div class="row"><button type="button" class="link" id="toLogin">Already have an account? Sign in</button></div>
+  </form>
+</main>
+
+<!-- App -->
+<div id="app" class="shell hidden">
+  <aside>
+    <div class="brand">School Issue Reporting System</div>
+    <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+    <a href="#submit" data-nav="submit">Submit a report</a>
+    <a href="#history" data-nav="history">Report history</a>
+    <a href="#account" data-nav="account">My account</a>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <span class="who" id="who"></span>
+      <button class="btn ghost" id="logout">Log out</button>
+    </header>
+    <div class="content" id="view"></div>
+  </div>
+</div>
+
+<script>
+var REPORTS=[
+];
+var LABEL={Pending:"Pending",Progress:"In progress",Resolved:"Resolved"};
+var CATS=["Aircon","Door","Chair","T.V.","Window","Lights","Whiteboard","Table","Toilet","Faucet","Sink","Power outlet (saksakan)","Blinds"];
+var session=null,filter="All",flash="",confirmId=0,nextId=1;
+try{session=sessionStorage.getItem("sirs-user")}catch(e){}
+var role="";try{role=sessionStorage.getItem("sirs-role")||""}catch(e){}
+var acct={};try{acct=JSON.parse(sessionStorage.getItem("sirs-acct")||"{}")}catch(e){}
+var $=function(s){return document.querySelector(s)};
+function badge(s){return '<span class="badge b-'+s+'">'+LABEL[s]+'</span>'}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function count(s){return REPORTS.filter(function(r){return r.status===s}).length}
+
+var views={
+dashboard:function(){
+ var rows=REPORTS.slice(0,5).map(function(r){return '<tr><td>'+esc(r.issue)+'</td><td>'+badge(r.status)+'</td></tr>'}).join("")||'<tr><td colspan="2">No reports yet. Use Submit a report to file one.</td></tr>';
+ return '<h1>Dashboard</h1><div class="stats"><div class="stat total"><b>'+REPORTS.length+'</b><span>Total reports</span></div><div class="stat"><b>'+count("Pending")+'</b><span>Pending</span></div><div class="stat"><b>'+count("Progress")+'</b><span>In progress</span></div><div class="stat"><b>'+count("Resolved")+'</b><span>Resolved</span></div></div><h2>Recent reports</h2><div class="panel"><table><thead><tr><th>Issue</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+},
+submit:function(){
+ var opts=CATS.map(function(c){return '<option>'+c+'</option>'}).join("");
+ return '<h1>Submit a report</h1><form class="form" id="reportForm"><label for="rtype">Type of report</label><select id="rtype"><option value="Broken">Broken</option><option value="About">About (other concern)</option></select><label for="cat">Issue category</label><select id="cat"><option value="">Select a category</option>'+opts+'</select><label for="loc">Location</label><input id="loc" placeholder="Building, room, or area"><label for="desc">Describe the issue</label><textarea id="desc" placeholder="Tell us what is wrong and which equipment is affected"></textarea><label for="photo">Attach a photo (optional)</label><input id="photo" type="file" accept="image/*"><p class="err" id="repErr" role="alert"></p><button class="btn" type="submit">Submit report</button></form>';
+},
+history:function(){
+ var f=["All","Pending","Progress","Resolved"];
+ var chips=f.map(function(x){return '<button class="chip" data-f="'+x+'" aria-pressed="'+(filter===x)+'">'+(x==="All"?"All":LABEL[x])+'</button>'}).join("");
+ var list=REPORTS.filter(function(r){return filter==="All"||r.status===filter});
+ var rows=list.map(function(r){return '<tr><td>#'+r.id+'</td><td>'+esc(r.issue)+'</td><td>'+esc(r.cat)+'</td><td>'+esc(r.loc)+'</td><td>'+r.date+'</td><td>'+badge(r.status)+'</td><td>'+(r.owner&&r.owner===acct.email?(confirmId===r.id?'<button class="chip" data-rm="'+r.id+'">Yes, remove</button> <button class="chip" data-cancel="1">Cancel</button>':'<button class="chip" data-ask="'+r.id+'">Remove</button>'):'')+'</td></tr>'}).join("")||'<tr><td colspan="7">No reports with this status yet.</td></tr>';
+ return '<h1>Report history</h1>'+(flash?'<div class="toast" role="status">'+flash+'</div>':'')+'<div class="filters">'+chips+'</div><div class="panel"><table><thead><tr><th>No.</th><th>Issue</th><th>Category</th><th>Location</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+},
+account:function(){
+ var u=esc(session||"");
+ return '<h1>My account</h1><div class="form"><dl><dt>Surname</dt><dd>'+esc(acct.sur||"Not set")+'</dd><dt>First name</dt><dd>'+esc(acct.first||"Not set")+'</dd><dt>Middle name</dt><dd>'+esc(acct.mid||"None")+'</dd><dt>SPCC email</dt><dd>'+esc(acct.email||"Not set")+'</dd><dt>Role</dt><dd>'+esc(role||"Not set")+'</dd><dt>Reports filed</dt><dd>'+REPORTS.length+'</dd></dl><button class="btn ghost" id="logout2">Log out</button></div>';
+}};
+
+function route(){
+ var h=(location.hash||"").slice(1);
+ if(!session){$("#app").classList.add("hidden");$("#login").classList.remove("hidden");return}
+ $("#login").classList.add("hidden");$("#app").classList.remove("hidden");
+ if(!views[h]){location.hash="#dashboard";return}
+ $("#who").textContent="Signed in as "+session;
+ document.querySelectorAll("[data-nav]").forEach(function(a){a.classList.toggle("on",a.dataset.nav===h);a.setAttribute("aria-current",a.dataset.nav===h?"page":"false")});
+ $("#view").innerHTML=views[h]();
+ if(h!=="history")flash="";
+ window.scrollTo(0,0);
+}
+function signOut(){session=null;try{sessionStorage.removeItem("sirs-user")}catch(e){}location.hash="";route()}
+
+var ACCTS=[];try{ACCTS=JSON.parse(localStorage.getItem("sirs-accts")||"[]")}catch(e){}
+function saveAccts(){try{localStorage.setItem("sirs-accts",JSON.stringify(ACCTS))}catch(e){}}
+function hash(t){return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function showForm(w){$("#loginForm").classList.toggle("hidden",w!=="in");$("#signupForm").classList.toggle("hidden",w!=="up")}
+function enter(a){session=a.name;role=a.role||"";acct={sur:a.sur||"",first:a.first||"",mid:a.mid||"",email:a.email||""};try{sessionStorage.setItem("sirs-user",a.name);sessionStorage.setItem("sirs-role",role);sessionStorage.setItem("sirs-acct",JSON.stringify(acct))}catch(x){}location.hash="#dashboard";route()}
+$("#toSignup").addEventListener("click",function(){showForm("up")});
+$("#toLogin").addEventListener("click",function(){showForm("in")});
+$("#loginForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ var u=$("#user").value.trim().toLowerCase(),p=$("#pass").value;
+ if(!u||!p){$("#loginErr").textContent="Enter your SPCC email and your password.";return}
+ hash(p).then(function(h){
+  var a=ACCTS.filter(function(x){return x.email===u&&x.hash===h})[0];
+  if(!a){$("#loginErr").textContent="No account matches those details. Check them or create an account.";return}
+  $("#loginErr").textContent="";enter(a);
+ });
+});
+$("#signupForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ var sn=$("#ssur").value.trim(),fn=$("#sfirst").value.trim(),mn=$("#smid").value.trim(),m=$("#smail").value.trim().toLowerCase(),p=$("#spass").value,er=$("#signupErr"),r=$("#srole").value;
+ if(!sn||!fn||!m||!p||!r){er.textContent="Enter your surname, first name, SPCC email, password and what you are in the school. Middle name is optional.";return}
+ if(!/^[^@\s]+@([a-z0-9-]+\.)*spcc(\.[a-z0-9-]+)+$/.test(m)){er.textContent="Use your SPCC account email, for example yourname@spcc.edu.ph.";return}
+ if(p.length<6){er.textContent="Use a password with at least 6 characters.";return}
+ if(ACCTS.some(function(x){return x.email===m})){er.textContent="That email already has an account. Sign in instead.";return}
+ hash(p).then(function(h){var a={name:sn+", "+fn+(mn?" "+mn:""),sur:sn,first:fn,mid:mn,email:m,role:r,hash:h};ACCTS.push(a);saveAccts();er.textContent="";enter(a)});
+});
+$("#forgot").addEventListener("click",function(){$("#loginErr").textContent="Password reset is not set up yet. Ask your school admin to reset it."});
+$("#logout").addEventListener("click",signOut);
+$("#view").addEventListener("click",function(e){
+ if(e.target.id==="logout2")signOut();
+ if(e.target.dataset.f){filter=e.target.dataset.f;route()}
+ if(e.target.dataset.ask){confirmId=+e.target.dataset.ask;route()}
+ if(e.target.dataset.cancel){confirmId=0;route()}
+ if(e.target.dataset.rm){var id=+e.target.dataset.rm;if(!acct.email){return}REPORTS=REPORTS.filter(function(r){return !(r.id===id&&r.owner&&r.owner===acct.email)});confirmId=0;flash="Report #"+id+" was removed.";route()}
+});
+$("#view").addEventListener("submit",function(e){
+ if(e.target.id!=="reportForm")return;
+ e.preventDefault();
+ var t=$("#rtype").value,c=$("#cat").value,l=$("#loc").value.trim(),d=$("#desc").value.trim();
+ if(!c||!l||!d){$("#repErr").textContent="Choose a category, enter a location, and describe the issue.";return}
+ var n=nextId++;
+ REPORTS.unshift({id:n,owner:acct.email,issue:t+": "+c.replace(" (saksakan)",""),cat:c,loc:l,status:"Pending",date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"})});
+ flash="Report #"+n+" submitted. It is now pending.";filter="All";location.hash="#history";
+});
+window.addEventListener("hashchange",route);
+if(!session)location.hash="";
+route();
+</script>
+</body>
+</html>
